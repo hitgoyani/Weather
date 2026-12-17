@@ -1008,3 +1008,276 @@ def render_5day_outlook_cards(daily_df: pd.DataFrame, temp_unit: str, wind_unit:
                     st.markdown(f"**{row.high}{temp_unit}** · {row.low}{temp_unit}")
                     st.caption(f"{row.description}")
                     st.caption(f":material/water_drop: {row.pop_pct}% · :material/air: {row.wind_speed} {wind_unit}")
+
+
+def render_widget_studio_preview(
+    current: dict[str, Any],
+    hourly_df: pd.DataFrame,
+    daily_df: pd.DataFrame,
+    temp_unit: str,
+    wind_unit: str,
+    skin: str = "card",
+    frost: str = "balanced",
+    aqi_value: int | None = None,
+) -> None:
+    """Render an interactive Liquid Glass & GPT-Dot desktop wallpaper preview in the browser."""
+    main = current.get("main", {})
+    wind = current.get("wind", {})
+    sys_info = current.get("sys", {})
+    weather = (current.get("weather") or [{}])[0]
+    tz_offset = int(current.get("timezone", 0))
+    now_local = format_local_dt(int(current.get("dt", 0)), tz_offset)
+
+    temp_c = float(main.get("temp", 0.0))
+    feels_c = float(main.get("feels_like", temp_c))
+    temp_disp = round(convert_temp(temp_c, temp_unit))
+    feels_disp = round(convert_temp(feels_c, temp_unit))
+    humidity = int(main.get("humidity", 0))
+    wind_disp = convert_wind(float(wind.get("speed", 0.0)), wind_unit)
+    city_label = html.escape(f"{current.get('name', 'City')}, {sys_info.get('country', '')}".strip(", "))
+    desc = html.escape(str(weather.get("description", "Clear")).title())
+    icon_url = html.escape(get_meteocon_url(str(weather.get("main", "Clear")), weather.get("id"), str(weather.get("icon", "01d"))))
+    aqi_txt = f"AQI {aqi_value}/5" if aqi_value else "AQI —"
+
+    hourly_items = ""
+    if not hourly_df.empty:
+        for row in hourly_df.head(6).itertuples():
+            h_icon = get_meteocon_url(str(row.condition), int(row.weather_id) if pd.notna(row.weather_id) else None, str(row.icon))
+            t_lbl = html.escape(row.datetime.strftime("%I%p").lstrip("0"))
+            hourly_items += (
+                f'<div class="h-col"><span class="h-t">{t_lbl}</span>'
+                f'<img src="{html.escape(h_icon)}" alt="{html.escape(str(row.description))}" />'
+                f'<span class="h-v">{round(row.temp)}°</span></div>'
+            )
+
+    daily_items = ""
+    if not daily_df.empty:
+        for idx, row in enumerate(daily_df.head(4).itertuples()):
+            d_lbl = "TODAY" if idx == 0 else html.escape(row.day_label.split()[0].upper())
+            daily_items += (
+                f'<div class="d-tile"><span class="d-k">{d_lbl}</span>'
+                f'<img src="{html.escape(str(row.icon_url))}" alt="{html.escape(str(row.description))}" />'
+                f'<span class="d-v">{round(row.high)}° / {round(row.low)}°</span></div>'
+            )
+
+    glass_styles = {
+        "balanced": ("rgba(15, 23, 42, 0.44)", "rgba(255, 255, 255, 0.28)", "#f8fafc", "rgba(226, 232, 240, 0.8)"),
+        "light": ("rgba(255, 255, 255, 0.42)", "rgba(255, 255, 255, 0.65)", "#0f172a", "#334155"),
+        "midnight": ("rgba(6, 10, 24, 0.72)", "rgba(255, 255, 255, 0.2)", "#f8fafc", "rgba(203, 213, 225, 0.78)"),
+    }
+    bg_rgba, border_rgba, txt_main, txt_sub = glass_styles.get(frost, glass_styles["balanced"])
+
+    preview_html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  html, body {{
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+    background: transparent;
+  }}
+  .desktop-wall {{
+    position: relative;
+    width: 100%;
+    height: 465px;
+    border-radius: 20px;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 18% 22%, rgba(56, 189, 248, 0.55) 0%, transparent 45%),
+      radial-gradient(circle at 82% 76%, rgba(168, 85, 247, 0.58) 0%, transparent 50%),
+      radial-gradient(circle at 55% 42%, rgba(251, 146, 60, 0.32) 0%, transparent 46%),
+      linear-gradient(135deg, #09132b 0%, #1d356b 48%, #2d1b54 100%);
+    border: 1px solid rgba(255,255,255,0.16);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    user-select: none;
+  }}
+  .wall-badge {{
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: #e2e8f0;
+    font-size: 11.5px;
+    font-weight: 600;
+  }}
+  .glass {{
+    background: {bg_rgba};
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid {border_rgba};
+    box-shadow:
+      0 24px 60px rgba(2, 6, 23, 0.48),
+      inset 0 1px 0 rgba(255, 255, 255, 0.42);
+    color: {txt_main};
+    transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    cursor: grab;
+  }}
+  .glass:active {{ cursor: grabbing; }}
+  .card-widget {{
+    width: min(460px, 100%);
+    border-radius: 24px;
+    padding: 20px 24px;
+  }}
+  .card-top {{
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  }}
+  .card-left {{ display: flex; align-items: center; gap: 14px; }}
+  .card-left img {{ width: 68px; height: 68px; filter: drop-shadow(0 6px 14px rgba(0,0,0,0.3)); }}
+  .city {{ font-size: 14px; font-weight: 700; opacity: 0.95; }}
+  .big-t {{ font-size: 48px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; }}
+  .card-right {{ text-align: right; }}
+  .sub {{ font-size: 12.5px; color: {txt_sub}; font-weight: 600; }}
+  .cond {{ font-size: 15px; font-weight: 700; margin-top: 3px; }}
+  .divider {{ height: 1px; background: rgba(255,255,255,0.18); margin: 14px 0 12px; }}
+  .hourly-row {{ display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; text-align: center; }}
+  .h-col {{ display: flex; flex-direction: column; align-items: center; gap: 3px; }}
+  .h-t {{ font-size: 11px; font-weight: 700; color: {txt_sub}; }}
+  .h-col img {{ width: 30px; height: 30px; }}
+  .h-v {{ font-size: 13px; font-weight: 700; }}
+  .hud-widget {{
+    width: 280px; border-radius: 24px; padding: 18px 20px;
+  }}
+  .hud-clock {{ font-size: 40px; font-weight: 800; line-height: 1.05; margin-top: 8px; }}
+  .hud-date {{ font-size: 12px; color: {txt_sub}; margin-bottom: 10px; }}
+  .hud-mid {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }}
+  .hud-mid img {{ width: 48px; height: 48px; }}
+  .hud-tiles {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }}
+  .m-tile {{
+    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 12px; padding: 8px;
+  }}
+  .m-k {{ font-size: 9.5px; font-weight: 700; color: {txt_sub}; }}
+  .m-v {{ font-size: 12.5px; font-weight: 700; margin-top: 2px; }}
+  .daily-row {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }}
+  .d-tile {{
+    background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 12px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  }}
+  .d-k {{ font-size: 9.5px; font-weight: 700; color: {txt_sub}; }}
+  .d-tile img {{ width: 26px; height: 26px; }}
+  .d-v {{ font-size: 10.5px; font-weight: 700; }}
+  .dot-widget {{
+    width: 84px; height: 84px; border-radius: 28px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 18px 42px rgba(2,6,23,0.45), 0 0 28px rgba(56,189,248,0.35), inset 0 1px 0 rgba(255,255,255,0.5);
+  }}
+  .dot-widget:hover {{ transform: scale(1.06); }}
+  .dot-widget img {{ width: 34px; height: 34px; }}
+  .dot-widget span {{ font-size: 16px; font-weight: 800; }}
+  .pill-widget {{
+    border-radius: 22px; padding: 10px 18px;
+    display: inline-flex; align-items: center; gap: 10px; cursor: pointer;
+  }}
+  .pill-widget img {{ width: 34px; height: 34px; }}
+  .pill-widget .pt {{ font-size: 20px; font-weight: 800; }}
+  .pill-widget .pc {{ font-size: 13px; font-weight: 600; color: {txt_sub}; }}
+  .collapse-btn {{
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);
+    color: {txt_main}; font-size: 12px; cursor: pointer; margin-left: 8px;
+  }}
+</style>
+</head>
+<body>
+<div class="desktop-wall">
+  <div class="wall-badge">Windows Desktop Wallpaper Preview · Click dot/pill to morph</div>
+  <div id="stage"></div>
+</div>
+<script>
+const SKIN = {json.dumps(skin)};
+const stage = document.getElementById('stage');
+let collapsed = (SKIN === 'dot' || SKIN === 'pill');
+
+const cardHTML = `
+  <div class="glass card-widget">
+    <div class="card-top">
+      <div class="card-left">
+        <img src="{icon_url}" alt="{desc}" />
+        <div>
+          <div class="city">{city_label}</div>
+          <div class="big-t">{temp_disp}{temp_unit}</div>
+        </div>
+      </div>
+      <div class="card-right">
+        <div class="sub">{aqi_txt} · 💧 {humidity}% <button class="collapse-btn" onclick="toggleMorph()" title="Morph to GPT Dot">•</button></div>
+        <div class="cond">{desc}</div>
+        <div class="sub">Feels {feels_disp}{temp_unit} · {wind_disp} {wind_unit}</div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="hourly-row">{hourly_items}</div>
+  </div>
+`;
+
+const hudHTML = `
+  <div class="glass hud-widget">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span class="city">{city_label}</span>
+      <button class="collapse-btn" onclick="toggleMorph()" title="Morph to GPT Dot">•</button>
+    </div>
+    <div class="hud-clock">{now_local.strftime("%H:%M")}</div>
+    <div class="hud-date">{now_local.strftime("%A, %B %d")}</div>
+    <div class="hud-mid">
+      <div>
+        <div class="big-t" style="font-size:34px;">{temp_disp}{temp_unit}</div>
+        <div class="sub">{desc} · Feels {feels_disp}°</div>
+      </div>
+      <img src="{icon_url}" alt="{desc}" />
+    </div>
+    <div class="hud-tiles">
+      <div class="m-tile"><div class="m-k">HUMIDITY</div><div class="m-v">{humidity}%</div></div>
+      <div class="m-tile"><div class="m-k">WIND</div><div class="m-v">{wind_disp} {wind_unit}</div></div>
+      <div class="m-tile"><div class="m-k">AIR</div><div class="m-v">{aqi_txt.replace("AQI ", "")}</div></div>
+    </div>
+    <div class="daily-row">{daily_items}</div>
+  </div>
+`;
+
+const dotHTML = `
+  <div class="glass dot-widget" onclick="toggleMorph()" title="Click to expand">
+    <img src="{icon_url}" alt="{desc}" />
+    <span>{temp_disp}°</span>
+  </div>
+`;
+
+const pillHTML = `
+  <div class="glass pill-widget" onclick="toggleMorph()" title="Click to expand">
+    <img src="{icon_url}" alt="{desc}" />
+    <span class="pt">{temp_disp}{temp_unit}</span>
+    <span class="pc">{city_label}</span>
+  </div>
+`;
+
+function render() {{
+  if (collapsed) {{
+    stage.innerHTML = (SKIN === 'pill') ? pillHTML : dotHTML;
+  }} else {{
+    stage.innerHTML = (SKIN === 'hud') ? hudHTML : cardHTML;
+  }}
+}}
+window.toggleMorph = function () {{
+  collapsed = !collapsed;
+  render();
+}};
+render();
+</script>
+</body>
+</html>"""
+
+    st.iframe(
+        preview_html,
+        height=478,
+        alt=f"Interactive Windows Liquid Glass desktop widget preview for {city_label}",
+    )

@@ -4,12 +4,19 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
 import streamlit as st
 
-from weather_3d import render_3d_weather_hero, render_5day_outlook_cards
+from weather_3d import (
+    render_3d_weather_hero,
+    render_5day_outlook_cards,
+    render_widget_studio_preview,
+)
 from weather_api import (
     AQI_LABELS,
     build_weather_advisory,
@@ -369,12 +376,13 @@ with st.container(border=True):
 st.space("small")
 
 # --- Lazy Multi-Tab Deep Analytics ---
-tab_forecast, tab_air, tab_radar, tab_compare, tab_data = st.tabs(
+tab_forecast, tab_air, tab_radar, tab_compare, tab_widget, tab_data = st.tabs(
     [
         ":material/monitoring: Forecast & trends",
         ":material/air: Air quality & UV",
         ":material/public: 3D radar & globe",
         ":material/compare_arrows: Compare cities",
+        ":material/widgets: Desktop widget",
         ":material/table_chart: Raw data & export",
     ],
     key="main_tabs",
@@ -499,6 +507,98 @@ if tab_compare.open:
                     "Wind": st.column_config.NumberColumn(f"Wind ({wind_unit})", format="%.1f"),
                 },
                 alt="Comparison table of live weather metrics across pinned cities",
+            )
+
+if tab_widget.open:
+    with tab_widget:
+        st.subheader("Windows Liquid Glass & GPT-Dot desktop widget", icon=":material/widgets:")
+        w_cols = st.columns([1, 2])
+        with w_cols[0].container(border=True, height="stretch"):
+            st.markdown("**Customize widget**")
+            skin_map = {
+                "Liquid Glass Card": "card",
+                "Wallpaper Vertical HUD": "hud",
+                "Compact Glass Pill": "pill",
+                "GPT Floating Dot": "dot",
+            }
+            place_map = {
+                "Live on Wallpaper (Win+D safe)": "wallpaper",
+                "Floating Always on Top": "floating",
+                "Desktop Bottom Layer": "bottom",
+            }
+            frost_map = {
+                "Balanced Liquid Glass": "balanced",
+                "Bright Frost Glass": "light",
+                "Deep Obsidian Glass": "midnight",
+            }
+            picked_skin_lbl = st.selectbox("Widget style", list(skin_map.keys()), key="widget_skin_sel")
+            picked_place_lbl = st.selectbox("Desktop layer", list(place_map.keys()), key="widget_place_sel")
+            picked_frost_lbl = st.selectbox("Glass material", list(frost_map.keys()), key="widget_frost_sel")
+
+            widget_cfg = {
+                "city": city_title,
+                "pinned_cities": st.session_state.pinned_cities,
+                "skin": skin_map[picked_skin_lbl],
+                "expanded_skin": skin_map[picked_skin_lbl] if skin_map[picked_skin_lbl] in ("card", "hud") else "card",
+                "placement": place_map[picked_place_lbl],
+                "frost": frost_map[picked_frost_lbl],
+                "temp_unit": temp_unit,
+                "wind_unit": wind_unit,
+            }
+
+            if sys.platform == "win32":
+                if st.button(
+                    "Launch on Windows desktop",
+                    type="primary",
+                    icon=":material/rocket_launch:",
+                    width="stretch",
+                    key="launch_win_widget_btn",
+                ):
+                    v2_dir = Path(__file__).resolve().parent
+                    state_path = v2_dir / ".widget_state.json"
+                    existing: dict[str, Any] = {}
+                    if state_path.exists():
+                        try:
+                            existing = json.loads(state_path.read_text(encoding="utf-8"))
+                        except Exception:
+                            existing = {}
+                    existing.update(widget_cfg)
+                    state_path.write_text(json.dumps(existing, indent=2), encoding="utf-8")
+
+                    pyw = v2_dir / "myenv" / "Scripts" / "pythonw.exe"
+                    py_exe = pyw if pyw.exists() else Path(sys.executable)
+                    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                    subprocess.Popen(
+                        [str(py_exe), str(v2_dir / "desktop_widget.py")],
+                        cwd=str(v2_dir),
+                        creationflags=flags,
+                    )
+                    st.success("Launched Windows Liquid Glass widget! Right-click the widget anytime to customize.")
+                st.caption("Or double-click `v2/Launch Weather Widget.vbs` to start silently without opening Streamlit.")
+            else:
+                st.info(
+                    "Live Windows launching works when running `v2/app.py` locally on Windows 10/11 "
+                    "(`pythonw desktop_widget.py`).",
+                    icon=":material/desktop_windows:",
+                )
+                st.download_button(
+                    "Download widget preset JSON",
+                    data=json.dumps(widget_cfg, indent=2).encode("utf-8"),
+                    file_name=".widget_state.json",
+                    mime="application/json",
+                    width="stretch",
+                )
+
+        with w_cols[1].container(border=True, height="stretch"):
+            render_widget_studio_preview(
+                current=current_data,
+                hourly_df=hourly_df,
+                daily_df=daily_df,
+                temp_unit=temp_unit,
+                wind_unit=wind_unit,
+                skin=skin_map[picked_skin_lbl],
+                frost=frost_map[picked_frost_lbl],
+                aqi_value=aqi_val,
             )
 
 if tab_data.open:
