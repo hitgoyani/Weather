@@ -1,0 +1,126 @@
+# Atmosphere Weather Intelligence v2.0 — dual light/dark theme
+
+[theme]
+font = "'Plus Jakarta Sans':https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+headingFont = "'Plus Jakarta Sans':https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
+baseFontSize = 14
+baseFontWeight = 400
+codeFontSize = "13px"
+headingFontSizes = ["28px", "21px", "17px", "15px", "14px", "12px"]
+headingFontWeights = [700, 650, 600, 600, 500, 500]
+metricValueFontSize = "1.8rem"
+metricValueFontWeight = 700
+baseRadius = "0.8rem"
+buttonRadius = "0.6rem"
+showWidgetBorder = true
+showSidebarBorder = true
+linkUnderline = false
+paddingTop = "1rem"
+paddingBottom = "2.5rem"
+
+[theme.sidebar]
+paddingTop = "1rem"
+paddingBottom = "1.5rem"
+
+[theme.light]
+primaryColor = "#0369A1"
+backgroundColor = "#F4F8FC"
+secondaryBackgroundColor = "#FFFFFF"
+codeBackgroundColor = "#E8F0F8"
+textColor = "#0F172A"
+linkColor = "#0284C7"
+borderColor = "#D5E1EE"
+codeTextColor = "#1E293B"
+blueColor = "#0284C7"
+greenColor = "#15803D"
+yellowColor = "#B45309"
+orangeColor = "#EA580C"
+redColor = "#DC2626"
+violetColor = "#6D28D9"
+grayColor = "#64748B"
+chartCategoricalColors = [
+    "#0284C7",
+    "#EA580C",
+    "#0D9488",
+    "#7C3AED",
+    "#D97706",
+    "#E11D48",
+    "#2563EB",
+    "#475569",
+]
+chartSequentialColors = [
+    "#F0F9FF",
+    "#E0F2FE",
+    "#BAE6FD",
+    "#7DD3FC",
+    "#38BDF8",
+    "#0EA5E9",
+    "#0284C7",
+    "#0369A1",
+    "#075985",
+    "#0C4A6E",
+]
+dataframeBorderColor = "#D5E1EE"
+dataframeHeaderBackgroundColor = "#E6EFF8"
+dataframeHeaderTextColor = "#1E293B"
+
+[theme.dark]
+primaryColor = "#1D4ED8"
+backgroundColor = "#060A14"
+secondaryBackgroundColor = "#0E1628"
+codeBackgroundColor = "#0E1628"
+textColor = "#F1F5F9"
+linkColor = "#60A5FA"
+borderColor = "#1E293B"
+codeTextColor = "#CBD5E1"
+blueColor = "#38BDF8"
+greenColor = "#34D399"
+yellowColor = "#FACC15"
+orangeColor = "#FB923C"
+redColor = "#F87171"
+violetColor = "#A78BFA"
+grayColor = "#94A3B8"
+chartCategoricalColors = [
+    "#38BDF8",
+    "#FB923C",
+    "#2DD4BF",
+    "#A78BFA",
+    "#FACC15",
+    "#F472B6",
+    "#60A5FA",
+    "#94A3B8",
+]
+chartSequentialColors = [
+    "#082F49",
+    "#0C4A6E",
+    "#075985",
+    "#0369A1",
+    "#0284C7",
+    "#0EA5E9",
+    "#38BDF8",
+    "#7DD3FC",
+    "#BAE6FD",
+    "#E0F2FE",
+]
+dataframeBorderColor = "#1E293B"
+dataframeHeaderBackgroundColor = "#111B30"
+dataframeHeaderTextColor = "#CBD5E1"
+
+[theme.light.sidebar]
+backgroundColor = "#EAF1F9"
+secondaryBackgroundColor = "#FFFFFF"
+codeBackgroundColor = "#DCE7F3"
+textColor = "#0F172A"
+borderColor = "#CFDCEB"
+primaryColor = "#0369A1"
+linkColor = "#0284C7"
+
+[theme.dark.sidebar]
+backgroundColor = "#091020"
+secondaryBackgroundColor = "#111B33"
+codeBackgroundColor = "#111B33"
+textColor = "#F1F5F9"
+borderColor = "#1E293B"
+primaryColor = "#1D4ED8"
+linkColor = "#60A5FA"

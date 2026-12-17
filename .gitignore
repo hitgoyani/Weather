@@ -1,0 +1,10 @@
+myenv/
+*/myenv/
+__pycache__/
+*/__pycache__/
+*.pyc
+.env
+*/.env
+.streamlit/secrets.toml
+*/.streamlit/secrets.toml
+.DS_Store
