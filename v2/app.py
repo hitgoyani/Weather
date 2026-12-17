@@ -258,6 +258,27 @@ daily_df = pd.DataFrame()
 if forecast_data and not fc_err:
     hourly_df, daily_df = parse_forecast_frames(forecast_data, tz_offset, temp_unit, wind_unit)
 
+# --- Optional Standalone Widget-Only Mode (?widget=1) ---
+if st.query_params.get("widget") == "1":
+    w_skin = st.query_params.get("skin", "card")
+    w_frost = st.query_params.get("frost", "balanced")
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.markdown(f"**{city_title}** · Widget Mode")
+        if st.button("Open full dashboard", icon=":material/open_in_full:", type="tertiary"):
+            st.query_params.pop("widget", None)
+            st.rerun()
+    render_widget_studio_preview(
+        current=current_data,
+        hourly_df=hourly_df,
+        daily_df=daily_df,
+        temp_unit=temp_unit,
+        wind_unit=wind_unit,
+        skin=w_skin if w_skin in ("card", "hud", "pill", "dot") else "card",
+        frost=w_frost if w_frost in ("balanced", "light", "midnight") else "balanced",
+        aqi_value=aqi_val,
+    )
+    st.stop()
+
 # --- 3D Interactive Atmospheric Hero ---
 render_3d_weather_hero(
     current=current_data,
@@ -577,17 +598,36 @@ if tab_widget.open:
                 st.caption("Or double-click `v2/Launch Weather Widget.vbs` to start silently without opening Streamlit.")
             else:
                 st.info(
-                    "Live Windows launching works when running `v2/app.py` locally on Windows 10/11 "
-                    "(`pythonw desktop_widget.py`).",
+                    "Browser sites can't launch directly onto a Windows wallpaper. "
+                    "Two ways for anyone using this site:",
                     icon=":material/desktop_windows:",
                 )
+                st.markdown(
+                    "**1. Zero-install floating window (Edge/Chrome):** Open "
+                    "`?widget=1` on this app URL, then click browser **⋮ → Install / Create shortcut (Open as window)**."
+                )
+                if st.button("Open ?widget=1 mode here", icon=":material/open_in_new:", width="stretch"):
+                    st.query_params["widget"] = "1"
+                    st.query_params["skin"] = skin_map[picked_skin_lbl]
+                    st.query_params["frost"] = frost_map[picked_frost_lbl]
+                    st.rerun()
                 st.download_button(
-                    "Download widget preset JSON",
+                    "Download widget preset (.widget_state.json)",
                     data=json.dumps(widget_cfg, indent=2).encode("utf-8"),
                     file_name=".widget_state.json",
                     mime="application/json",
                     width="stretch",
                 )
+                with st.expander("2. Native Windows Wallpaper & GPT-Dot setup"):
+                    st.code(
+                        "git clone https://github.com/hitgoyani/Weather.git\n"
+                        "cd Weather\\v2\n"
+                        "python -m venv myenv\n"
+                        ".\\myenv\\Scripts\\python.exe -m pip install -r requirements.txt\n"
+                        ".\\myenv\\Scripts\\pythonw.exe desktop_widget.py",
+                        language="powershell",
+                    )
+                    st.caption("On first run, the widget asks for a free OpenWeatherMap API key and saves it automatically.")
 
         with w_cols[1].container(border=True, height="stretch"):
             render_widget_studio_preview(

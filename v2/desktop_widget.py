@@ -150,6 +150,15 @@ def load_api_key() -> str:
     return (os.getenv("OPENWEATHER_API_KEY") or os.getenv("WEATHER_API_KEY") or "").strip()
 
 
+def save_api_key(api_key: str) -> None:
+    """Persist API key locally into v2/.streamlit/secrets.toml for future launches."""
+    try:
+        SECRETS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        SECRETS_FILE.write_text(f'OPENWEATHER_API_KEY = "{api_key.strip()}"\n', encoding="utf-8")
+    except Exception:
+        pass
+
+
 def _load_font(filename: str, size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     path = Path("C:/Windows/Fonts") / filename
     try:
@@ -771,8 +780,23 @@ class LiquidWeatherWidget:
 
         self._apply_placement()
         self._redraw()
-        self._refresh_weather_async()
+        if not self.api_key:
+            self.root.after(200, self._prompt_api_key_if_missing)
+        else:
+            self._refresh_weather_async()
         self._schedule_timers()
+
+    def _prompt_api_key_if_missing(self) -> None:
+        entered = simpledialog.askstring(
+            "OpenWeatherMap API Key",
+            "Enter your free OpenWeatherMap API key (from openweathermap.org/api):",
+            show="*",
+            parent=self.root,
+        )
+        if entered and entered.strip():
+            self.api_key = entered.strip()
+            save_api_key(self.api_key)
+            self._refresh_weather_async()
 
     def _apply_placement(self) -> None:
         mode = self.state.get("placement", "wallpaper")
