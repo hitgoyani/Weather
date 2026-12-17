@@ -15,6 +15,7 @@ import streamlit as st
 from weather_3d import (
     render_3d_weather_hero,
     render_5day_outlook_cards,
+    render_web_popout_widget_button,
     render_widget_studio_preview,
 )
 from weather_api import (
@@ -567,11 +568,22 @@ if tab_widget.open:
                 "wind_unit": wind_unit,
             }
 
+            st.markdown("**1-Click Floating Widget (No install needed)**")
+            render_web_popout_widget_button(
+                current=current_data,
+                hourly_df=hourly_df,
+                daily_df=daily_df,
+                temp_unit=temp_unit,
+                wind_unit=wind_unit,
+                skin=skin_map[picked_skin_lbl],
+                aqi_value=aqi_val,
+            )
+
             if sys.platform == "win32":
                 if st.button(
-                    "Launch on Windows desktop",
-                    type="primary",
-                    icon=":material/rocket_launch:",
+                    "Launch on Windows wallpaper",
+                    type="secondary",
+                    icon=":material/desktop_windows:",
                     width="stretch",
                     key="launch_win_widget_btn",
                 ):
@@ -595,39 +607,31 @@ if tab_widget.open:
                         creationflags=flags,
                     )
                     st.success("Launched Windows Liquid Glass widget! Right-click the widget anytime to customize.")
-                st.caption("Or double-click `v2/Launch Weather Widget.vbs` to start silently without opening Streamlit.")
+                st.caption("Or double-click `v2/Launch Weather Widget.vbs` for silent wallpaper startup.")
             else:
-                st.info(
-                    "Browser sites can't launch directly onto a Windows wallpaper. "
-                    "Two ways for anyone using this site:",
-                    icon=":material/desktop_windows:",
+                st.caption(
+                    "Works instantly in Chrome/Edge via Always-on-Top Picture-in-Picture, "
+                    "or install via browser **⋮ → Install page as app**."
                 )
-                st.markdown(
-                    "**1. Zero-install floating window (Edge/Chrome):** Open "
-                    "`?widget=1` on this app URL, then click browser **⋮ → Install / Create shortcut (Open as window)**."
+                bat_installer = (
+                    "@echo off\r\n"
+                    "set \"DIR=%LOCALAPPDATA%\\AtmosphereWeatherWidget\"\r\n"
+                    "if not exist \"%DIR%\" mkdir \"%DIR%\"\r\n"
+                    "cd /d \"%DIR%\"\r\n"
+                    "where python >nul 2>&1 || winget install --id Python.Python.3.13 -e --source winget\r\n"
+                    "powershell -Command \"Invoke-WebRequest 'https://raw.githubusercontent.com/hitgoyani/Weather/main/v2/desktop_widget.py' -OutFile 'desktop_widget.py'\"\r\n"
+                    "if not exist myenv python -m venv myenv\r\n"
+                    ".\\myenv\\Scripts\\python.exe -m pip install -q requests pillow numpy\r\n"
+                    "start \"\" \".\\myenv\\Scripts\\pythonw.exe\" \"desktop_widget.py\"\r\n"
                 )
-                if st.button("Open ?widget=1 mode here", icon=":material/open_in_new:", width="stretch"):
-                    st.query_params["widget"] = "1"
-                    st.query_params["skin"] = skin_map[picked_skin_lbl]
-                    st.query_params["frost"] = frost_map[picked_frost_lbl]
-                    st.rerun()
                 st.download_button(
-                    "Download widget preset (.widget_state.json)",
-                    data=json.dumps(widget_cfg, indent=2).encode("utf-8"),
-                    file_name=".widget_state.json",
-                    mime="application/json",
+                    "Download 1-Click Windows Wallpaper Installer (.bat)",
+                    data=bat_installer.encode("utf-8"),
+                    file_name="Install-Atmosphere-Widget.bat",
+                    mime="text/plain",
+                    icon=":material/download:",
                     width="stretch",
                 )
-                with st.expander("2. Native Windows Wallpaper & GPT-Dot setup"):
-                    st.code(
-                        "git clone https://github.com/hitgoyani/Weather.git\n"
-                        "cd Weather\\v2\n"
-                        "python -m venv myenv\n"
-                        ".\\myenv\\Scripts\\python.exe -m pip install -r requirements.txt\n"
-                        ".\\myenv\\Scripts\\pythonw.exe desktop_widget.py",
-                        language="powershell",
-                    )
-                    st.caption("On first run, the widget asks for a free OpenWeatherMap API key and saves it automatically.")
 
         with w_cols[1].container(border=True, height="stretch"):
             render_widget_studio_preview(

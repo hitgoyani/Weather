@@ -1281,3 +1281,284 @@ render();
         height=478,
         alt=f"Interactive Windows Liquid Glass desktop widget preview for {city_label}",
     )
+
+
+_PIP_WIDGET_COMPONENT = st.components.v2.component(
+    "atmosphere_pip_widget_launcher",
+    html="""
+    <div class="pip-wrap">
+      <button id="pip-btn" type="button" class="pip-btn">Pop Out Floating Widget</button>
+      <div id="pip-note" class="pip-note"></div>
+    </div>
+    """,
+    css="""
+    .pip-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+    }
+    .pip-btn {
+      width: 100%;
+      padding: 0.55rem 0.9rem;
+      border: 1px solid var(--st-primary-color, #0369a1);
+      border-radius: var(--st-button-radius, 0.6rem);
+      background: var(--st-primary-color, #0369a1);
+      color: #ffffff;
+      font-family: var(--st-font, sans-serif);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: filter 0.15s ease, transform 0.1s ease;
+    }
+    .pip-btn:hover {
+      filter: brightness(1.08);
+    }
+    .pip-btn:active {
+      transform: scale(0.99);
+    }
+    .pip-note {
+      font-family: var(--st-font, sans-serif);
+      font-size: 12px;
+      color: var(--st-text-color, #64748b);
+      opacity: 0.85;
+    }
+    """,
+    js="""
+    export default function (component) {
+      const { data, parentElement } = component;
+      const btn = parentElement.querySelector("#pip-btn");
+      const note = parentElement.querySelector("#pip-note");
+      if (!btn || !data) return;
+
+      btn.textContent = data.buttonLabel || "Pop Out Floating Widget";
+
+      const buildWidgetDoc = (win, wData) => {
+        const doc = win.document;
+        const sizes = {
+          card: [472, 234],
+          hud: [302, 396],
+          pill: [228, 86],
+          dot: [112, 112],
+        };
+        let curSkin = wData.skin || "card";
+        const expandedSkin = (curSkin === "hud") ? "hud" : "card";
+
+        doc.open();
+        doc.write(`<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>${wData.city} · Atmosphere</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: 'Segoe UI', -apple-system, sans-serif;
+    background: linear-gradient(135deg, #09142c 0%, #18366c 55%, #2a1a52 100%);
+    color: #f8fafc;
+    display: flex; align-items: center; justify-content: center;
+    padding: 8px;
+  }
+  .glass {
+    width: 100%; height: 100%;
+    border-radius: 20px;
+    background: rgba(15, 23, 42, 0.56);
+    backdrop-filter: blur(24px) saturate(170%);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35);
+    padding: 16px 18px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .left { display: flex; align-items: center; gap: 12px; }
+  .left img { width: 56px; height: 56px; }
+  .city { font-size: 13px; font-weight: 700; opacity: 0.92; }
+  .temp { font-size: 42px; font-weight: 800; line-height: 1; }
+  .right { text-align: right; font-size: 12px; }
+  .cond { font-size: 14px; font-weight: 700; margin-top: 2px; }
+  .sub { opacity: 0.82; }
+  .div { height: 1px; background: rgba(255,255,255,0.18); margin: 8px 0; }
+  .hourly { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; text-align: center; }
+  .h-col { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; }
+  .h-col img { width: 26px; height: 26px; }
+  .dot-btn {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);
+    color: #fff; cursor: pointer; font-size: 12px; margin-left: 6px;
+  }
+  .dot-view {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100%; cursor: pointer; text-align: center;
+  }
+  .dot-view img { width: 38px; height: 38px; }
+  .dot-view span { font-size: 18px; font-weight: 800; }
+  .pill-view {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    height: 100%; cursor: pointer;
+  }
+  .pill-view img { width: 36px; height: 36px; }
+  .pill-view .pt { font-size: 22px; font-weight: 800; }
+  .pill-view .pc { font-size: 13px; opacity: 0.85; }
+  .hud-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+  .tile { background: rgba(255,255,255,0.12); border-radius: 10px; padding: 7px; font-size: 11px; }
+  .daily { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; font-size: 10px; }
+  .d-tile { background: rgba(255,255,255,0.10); border-radius: 10px; padding: 6px 3px; }
+  .d-tile img { width: 24px; height: 24px; display: block; margin: 2px auto; }
+</style>
+</head>
+<body><div id="root" class="glass"></div></body>
+</html>`);
+        doc.close();
+
+        const root = doc.getElementById("root");
+        const renderView = () => {
+          if (curSkin === "dot") {
+            root.innerHTML = `<div class="dot-view" id="morph"><img src="${wData.icon}" /><span>${wData.temp}</span></div>`;
+          } else if (curSkin === "pill") {
+            root.innerHTML = `<div class="pill-view" id="morph"><img src="${wData.icon}" /><span class="pt">${wData.temp}</span><span class="pc">${wData.cityShort}</span></div>`;
+          } else if (curSkin === "hud") {
+            const dHtml = (wData.daily || []).map(d =>
+              `<div class="d-tile"><div>${d.day}</div><img src="${d.icon}" /><div>${d.hi}/${d.lo}</div></div>`
+            ).join("");
+            root.innerHTML = `
+              <div class="top"><span class="city">${wData.city}</span><button class="dot-btn" id="morph" title="Minimize to Dot">•</button></div>
+              <div style="font-size:34px;font-weight:800;line-height:1.1;">${wData.clock}</div>
+              <div class="sub" style="font-size:11px;">${wData.dateStr}</div>
+              <div class="top" style="margin-top:6px;">
+                <div><div class="temp" style="font-size:30px;">${wData.temp}</div><div class="sub">${wData.desc}</div></div>
+                <img src="${wData.icon}" style="width:48px;height:48px;" />
+              </div>
+              <div class="hud-tiles">
+                <div class="tile"><div class="sub">HUM</div><b>${wData.humidity}%</b></div>
+                <div class="tile"><div class="sub">WIND</div><b>${wData.wind}</b></div>
+                <div class="tile"><div class="sub">AQI</div><b>${wData.aqi}</b></div>
+              </div>
+              <div class="daily">${dHtml}</div>
+            `;
+          } else {
+            const hHtml = (wData.hourly || []).map(h =>
+              `<div class="h-col"><span class="sub">${h.t}</span><img src="${h.icon}" /><b>${h.temp}</b></div>`
+            ).join("");
+            root.innerHTML = `
+              <div class="top">
+                <div class="left">
+                  <img src="${wData.icon}" />
+                  <div><div class="city">${wData.city}</div><div class="temp">${wData.temp}</div></div>
+                </div>
+                <div class="right">
+                  <div class="sub">${wData.aqi} · 💧 ${wData.humidity}% <button class="dot-btn" id="morph" title="Minimize to Dot">•</button></div>
+                  <div class="cond">${wData.desc}</div>
+                  <div class="sub">Feels ${wData.feels} · ${wData.wind}</div>
+                </div>
+              </div>
+              <div class="div"></div>
+              <div class="hourly">${hHtml}</div>
+            `;
+          }
+          const morphBtn = doc.getElementById("morph");
+          if (morphBtn) {
+            morphBtn.onclick = () => {
+              curSkin = (curSkin === "dot" || curSkin === "pill") ? expandedSkin : "dot";
+              const [nw, nh] = sizes[curSkin] || [472, 234];
+              try { win.resizeTo(nw, nh); } catch (e) {}
+              renderView();
+            };
+          }
+        };
+        renderView();
+      };
+
+      btn.onclick = async () => {
+        const sizes = { card: [472, 234], hud: [302, 396], pill: [228, 86], dot: [112, 112] };
+        const [w, h] = sizes[data.skin || "card"] || [472, 234];
+        try {
+          if ("documentPictureInPicture" in window) {
+            const pipWin = await window.documentPictureInPicture.requestWindow({ width: w, height: h });
+            buildWidgetDoc(pipWin, data);
+            note.textContent = "Floating Always-on-Top widget opened!";
+            return;
+          }
+        } catch (err) {
+          // Fallback to standalone popup window below
+        }
+        const pop = window.open("", "AtmosphereWidget", `popup=yes,width=${w},height=${h},resizable=yes`);
+        if (pop) {
+          buildWidgetDoc(pop, data);
+          note.textContent = "Floating widget window opened!";
+        } else {
+          note.textContent = "Allow popups for this site to open the floating widget.";
+        }
+      };
+    }
+    """,
+)
+
+
+def render_web_popout_widget_button(
+    current: dict[str, Any],
+    hourly_df: pd.DataFrame,
+    daily_df: pd.DataFrame,
+    temp_unit: str,
+    wind_unit: str,
+    skin: str = "card",
+    aqi_value: int | None = None,
+) -> None:
+    """Render a 1-click browser button that pops out an Always-on-Top PiP/popup weather widget."""
+    main = current.get("main", {})
+    wind = current.get("wind", {})
+    sys_info = current.get("sys", {})
+    weather = (current.get("weather") or [{}])[0]
+    tz_offset = int(current.get("timezone", 0))
+    now_local = format_local_dt(int(current.get("dt", 0)), tz_offset)
+
+    temp_c = float(main.get("temp", 0.0))
+    feels_c = float(main.get("feels_like", temp_c))
+    city_name = str(current.get("name", "City"))
+    country = str(sys_info.get("country", ""))
+
+    hourly_payload = []
+    if not hourly_df.empty:
+        for row in hourly_df.head(6).itertuples():
+            hourly_payload.append(
+                {
+                    "t": row.datetime.strftime("%I%p").lstrip("0"),
+                    "temp": f"{round(row.temp)}°",
+                    "icon": get_meteocon_url(
+                        str(row.condition),
+                        int(row.weather_id) if pd.notna(row.weather_id) else None,
+                        str(row.icon),
+                    ),
+                }
+            )
+
+    daily_payload = []
+    if not daily_df.empty:
+        for idx, row in enumerate(daily_df.head(4).itertuples()):
+            daily_payload.append(
+                {
+                    "day": "TODAY" if idx == 0 else row.day_label.split()[0].upper(),
+                    "hi": f"{round(row.high)}°",
+                    "lo": f"{round(row.low)}°",
+                    "icon": str(row.icon_url),
+                }
+            )
+
+    payload = {
+        "buttonLabel": "Pop Out Floating Widget (1-Click)",
+        "skin": skin,
+        "city": f"{city_name}, {country}".strip(", "),
+        "cityShort": city_name,
+        "temp": f"{round(convert_temp(temp_c, temp_unit))}{temp_unit}",
+        "feels": f"{round(convert_temp(feels_c, temp_unit))}{temp_unit}",
+        "humidity": int(main.get("humidity", 0)),
+        "wind": f"{convert_wind(float(wind.get('speed', 0.0)), wind_unit)} {wind_unit}",
+        "aqi": f"AQI {aqi_value}/5" if aqi_value else "AQI —",
+        "desc": str(weather.get("description", "Clear")).title(),
+        "icon": get_meteocon_url(str(weather.get("main", "Clear")), weather.get("id"), str(weather.get("icon", "01d"))),
+        "clock": now_local.strftime("%H:%M"),
+        "dateStr": now_local.strftime("%A, %B %d"),
+        "hourly": hourly_payload,
+        "daily": daily_payload,
+    }
+    _PIP_WIDGET_COMPONENT(data=payload, key="pip_widget_launcher")
